@@ -1,3 +1,4 @@
+from html import escape
 import socket
 
 import click
@@ -26,6 +27,18 @@ PACKAGE_HTML = """
   </body>
 </html>
 """
+
+
+def _file_link(file):
+    attributes = ''
+    if file['requires_python'] is not None:
+        attributes += ' data-requires-python="{}"'.format(escape(file['requires_python']))
+    if file.get('yanked'):
+        # Even without a reason, installers need the attribute to identify a yanked file.
+        attributes += ' data-yanked="{}"'.format(escape(file.get('yanked_reason') or ''))
+    return '    <a href="{url}#sha256={sha256}"{attributes}>{filename}</a><br/>\n'.format(
+        url=escape(file['url']), sha256=file['digests']['sha256'],
+        attributes=attributes, filename=escape(file['filename']))
 
 
 @click.command()
@@ -61,15 +74,7 @@ def main(requirements_file, port, quiet):
             for version, release in package_index['releases'].items():
                 if Version(version) in SPECIFIERS[package]:
                     for file in release:
-                        if file['requires_python'] is None:
-                            release_links += '    <a href="{url}#sha256={sha256}">{filename}</a><br/>\n'.format(
-                                url=file['url'], sha256=file['digests']['sha256'], filename=file['filename'])
-                        else:
-                            rp = file['requires_python'].replace('>', '&gt;')
-                            release_links += ('    <a href="{url}#sha256={sha256}" '
-                                              'data-requires-python="{rp}">{filename}</a><br/>\n'.format(
-                                               url=file['url'], sha256=file['digests']['sha256'],
-                                               rp=rp, filename=file['filename']))
+                        release_links += _file_link(file)
 
             self.write(PACKAGE_HTML.format(package=package, links=release_links))
 
